@@ -3,6 +3,9 @@
 *.jks
 *.keystore
 
+# Node / Backend
+**/node_modules/
+
 # Android / Gradle
 android/.gradle/
 android/build/

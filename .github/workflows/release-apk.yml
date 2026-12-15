@@ -34,8 +34,8 @@ jobs:
       - name: Build Release APK
         working-directory: android
         env:
-          RAFTO_SUPABASE_URL: ${{ secrets.RAFTO_SUPABASE_URL }}
-          RAFTO_SUPABASE_ANON_KEY: ${{ secrets.RAFTO_SUPABASE_ANON_KEY }}
+          RAFTO_SUPABASE_URL: ${{ secrets['RAFTO_SUPABASE_URL'] }}
+          RAFTO_SUPABASE_ANON_KEY: ${{ secrets['RAFTO_SUPABASE_ANON_KEY'] }}
         run: gradle assembleRelease --no-daemon
 
       - name: Sign Release APK for Mobile Install

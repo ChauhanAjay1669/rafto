@@ -102,10 +102,14 @@ app.get("/api/gps/:tripId", requireAuth, requireOwner, async (req, res) => {
 });
 
 const port = process.env.PORT || 4000;
-const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/rafto";
+const mongoUri = process.env.MONGODB_URI;
+if (!mongoUri || mongoUri.includes("<username>")) {
+  console.error("Missing online MONGODB_URI (MongoDB Atlas mongodb+srv://...) in backend/mongodb/.env");
+  process.exit(1);
+}
 
 mongoose.connect(mongoUri).then(() => {
-  console.log("Connected to MongoDB");
+  console.log("Connected to Online MongoDB Atlas");
   app.listen(port, () => console.log(`Rafto MongoDB API listening on :${port}`));
 }).catch((err) => {
   console.error("MongoDB connection error:", err.message);
