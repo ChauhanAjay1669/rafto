@@ -152,6 +152,7 @@ fun RaftoAppRoot(vm: RaftoViewModel = hiltViewModel()) {
                             mileageResult = mileageResult,
                             isGpsTrackingActive = isGpsActive,
                             expiringDocsCount = expiringDocsCount,
+                            onSelectActiveVehicle = vm::setActiveVehicle,
                             onNavigate = { navController.navigate(it) },
                             onDriverCheckIn = {
                                 vm.saveAttendance(
@@ -189,7 +190,8 @@ fun RaftoAppRoot(vm: RaftoViewModel = hiltViewModel()) {
                             onStopGps = {
                                 TripLocationService.stop(context)
                                 vm.setGpsTrackingState(false, null)
-                            }
+                            },
+                            onOpenMap = { navController.navigate("gps") }
                         )
                     }
                     composable("expenses") {
@@ -230,8 +232,18 @@ fun RaftoAppRoot(vm: RaftoViewModel = hiltViewModel()) {
                     }
                     composable("drivers") {
                         DriversScreen(
-                            lang, session.role, drivers, vehicles, attendance, salaryLedger,
-                            session.organizationId, vm::saveDriver, vm::saveAttendance, vm::saveSalaryEntry
+                            lang = lang,
+                            role = session.role,
+                            drivers = drivers,
+                            vehicles = vehicles,
+                            attendance = attendance,
+                            salaryLedger = salaryLedger,
+                            driverPermissions = session.driverPermissions,
+                            orgId = session.organizationId,
+                            onSaveDriver = vm::saveDriver,
+                            onSaveAttendance = vm::saveAttendance,
+                            onSaveSalary = vm::saveSalaryEntry,
+                            onUpdatePermissions = vm::updateDriverPermissions
                         ) { navController.popBackStack() }
                     }
                     composable("customers") {

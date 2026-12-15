@@ -1,13 +1,18 @@
 package com.rafto.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -23,9 +28,11 @@ import com.rafto.app.ui.common.tr
 import com.rafto.app.ui.theme.RaftoAmber
 import com.rafto.app.ui.theme.RaftoBlue
 import com.rafto.app.ui.theme.RaftoGreen
+import com.rafto.app.ui.theme.RaftoRed
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TripsScreen(
     lang: AppLanguage,
@@ -37,10 +44,12 @@ fun TripsScreen(
     onCheckDuplicate: suspend (TripEntity) -> Boolean,
     onRecordPayment: (tripId: String, amount: Double, method: PaymentMethod) -> Unit,
     onStartGpsForTrip: (String) -> Unit,
-    onStopGps: () -> Unit
+    onStopGps: () -> Unit,
+    onOpenMap: () -> Unit
 ) {
     var statusFilter by remember { mutableStateOf<TripStatus?>(null) }
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
+    var detailTripTarget by remember { mutableStateOf<TripEntity?>(null) }
     var completeTripTarget by remember { mutableStateOf<TripEntity?>(null) }
     var payTripTarget by remember { mutableStateOf<TripEntity?>(null) }
 
@@ -51,13 +60,12 @@ fun TripsScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
+            FloatingActionButton(onClick = { showAddSheet = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add Trip")
             }
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            // Daily summary strip
             Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${tr(lang, "Today", "आज")}: ${trips.count { it.tripDate == today }} ${tr(lang, "trips", "ट्रिप्स")}", fontWeight = FontWeight.Bold)
@@ -65,7 +73,6 @@ fun TripsScreen(
                 }
             }
 
-            // Status Filter Chips
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -90,7 +97,11 @@ fun TripsScreen(
                 }
                 items(filtered, key = { it.id }) { trip ->
                     val netProfit = TripProfitCalculator.calculateNetProfit(trip, cashbook)
-                    ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    ElevatedCard(
+                        onClick = { detailTripTarget = trip },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("${trip.pickupLocation} → ${trip.destination}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -135,18 +146,52 @@ fun TripsScreen(
         }
     }
 
-    if (showAddDialog) {
-        AddTripDialog(
+    if (showAddSheet) {
+        AddTripSheet(
             lang = lang,
             vehicles = vehicles,
             orgId = orgId,
             onCheckDuplicate = onCheckDuplicate,
             onSave = { trip, method ->
                 onSaveTrip(trip, method)
-                showAddDialog = false
+                showAddSheet = false
             },
-            onDismiss = { showAddDialog = false }
+            onDismiss = { showAddSheet = false }
         )
+    }
+
+    detailTripTarget?.let { t ->
+        val netProfit = TripProfitCalculator.calculateNetProfit(t, cashbook)
+        ModalBottomSheet(onDismissRequest = { detailTripTarget = null }) {
+            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${t.pickupLocation} → ${t.destination}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = RaftoBlue)
+                Text("${t.tripCode} • ${t.tripDate} • ${t.status.labelEn}")
+                Text("Customer: ${t.customerName} (${t.customerContact.ifBlank { "N/A" }})")
+                Text("Goods: ${t.goodsType} (${t.goodsWeightKg} kg)")
+                Text("Odometer: ${t.startOdometer} -> ${t.endOdometer} km (Total: ${t.totalKm} km)")
+                Text("Freight: ${formatInr(t.freightAmount)} • Advance: ${formatInr(t.advancePayment)} • Due: ${formatInr(t.remainingPayment)}")
+                Text("Net Trip Profit: ${formatInr(netProfit)}", fontWeight = FontWeight.Bold, color = RaftoGreen)
+                if (t.notes.isNotBlank()) Text("Notes: ${t.notes}")
+                if (t.deliveryReceiptUri.isNotBlank()) Text("Delivery Receipt Attached ✓", color = RaftoBlue)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { detailTripTarget = null; onOpenMap() }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr(lang, "Live Map", "मैप देखें"))
+                    }
+                    if (t.status != TripStatus.COMPLETED && t.status != TripStatus.CANCELLED) {
+                        OutlinedButton(
+                            onClick = {
+                                onSaveTrip(t.copy(status = TripStatus.CANCELLED), PaymentMethod.CASH)
+                                detailTripTarget = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(tr(lang, "Cancel Trip", "ट्रिप रद्द"), color = RaftoRed) }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
     }
 
     completeTripTarget?.let { target ->
@@ -210,8 +255,9 @@ fun TripsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun AddTripDialog(
+private fun AddTripSheet(
     lang: AppLanguage,
     vehicles: List<VehicleEntity>,
     orgId: String,
@@ -220,6 +266,7 @@ private fun AddTripDialog(
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    var selectedVehId by remember { mutableStateOf(vehicles.firstOrNull()?.id ?: "default-veh") }
     var pickup by remember { mutableStateOf("") }
     var dest by remember { mutableStateOf("") }
     var customer by remember { mutableStateOf("") }
@@ -228,61 +275,99 @@ private fun AddTripDialog(
     var weight by remember { mutableStateOf("") }
     var freight by remember { mutableStateOf("") }
     var advance by remember { mutableStateOf("") }
+    var advMethod by remember { mutableStateOf(PaymentMethod.CASH) }
     var startOdo by remember { mutableStateOf((vehicles.firstOrNull()?.currentOdometer ?: 0L).toString()) }
+    var notes by remember { mutableStateOf("") }
+    var receiptUri by remember { mutableStateOf("") }
     var duplicateWarning by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr(lang, "Create New Trip", "नई ट्रिप बनाएं")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(pickup, { pickup = it }, label = { Text("Pickup Location *") }, singleLine = true)
-                OutlinedTextField(dest, { dest = it }, label = { Text("Destination *") }, singleLine = true)
-                OutlinedTextField(customer, { customer = it }, label = { Text("Customer Name *") }, singleLine = true)
-                OutlinedTextField(contact, { contact = it }, label = { Text("Customer Mobile") }, singleLine = true)
-                OutlinedTextField(goods, { goods = it }, label = { Text("Goods Type") }, singleLine = true)
-                OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, singleLine = true)
-                OutlinedTextField(freight, { freight = it }, label = { Text("Freight Amount (₹) *") }, singleLine = true)
-                OutlinedTextField(advance, { advance = it }, label = { Text("Advance Received (₹)") }, singleLine = true)
-                OutlinedTextField(startOdo, { startOdo = it }, label = { Text("Starting Odometer (km)") }, singleLine = true)
-                if (duplicateWarning) {
-                    Text(
-                        tr(lang, "Similar trip already exists today! Tap Save again to confirm.", "आज ऐसी ही ट्रिप पहले से मौजूद है! पुष्टि के लिए फिर से सहेजें दबाएं।"),
-                        color = RaftoAmber,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val vehId = vehicles.firstOrNull()?.id ?: "default-veh"
-                val candidate = TripEntity(
-                    organizationId = orgId,
-                    vehicleId = vehId,
-                    tripCode = "TRP-${System.currentTimeMillis().toString().takeLast(5)}",
-                    tripDate = LocalDate.now().toString(),
-                    pickupLocation = pickup.trim(),
-                    destination = dest.trim(),
-                    customerName = customer.trim(),
-                    customerContact = contact.trim(),
-                    goodsType = goods.trim(),
-                    goodsWeightKg = weight.toDoubleOrNull() ?: 0.0,
-                    freightAmount = freight.toDoubleOrNull() ?: 0.0,
-                    advancePayment = advance.toDoubleOrNull() ?: 0.0,
-                    startOdometer = startOdo.toLongOrNull() ?: 0L
-                )
-                if (pickup.isNotBlank() && dest.isNotBlank() && customer.isNotBlank()) {
-                    scope.launch {
-                        if (!duplicateWarning && onCheckDuplicate(candidate)) {
-                            duplicateWarning = true
-                        } else {
-                            onSave(candidate, PaymentMethod.CASH)
-                        }
+    val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) receiptUri = uri.toString()
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(tr(lang, "Create New Trip", "नई ट्रिप बनाएं"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (vehicles.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    vehicles.forEach { v ->
+                        FilterChip(selected = selectedVehId == v.id, onClick = { selectedVehId = v.id }, label = { Text(v.registrationNumber) })
                     }
                 }
-            }) { Text(tr(lang, "Save", "सहेजें")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "Cancel", "रद्द")) } }
-    )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(pickup, { pickup = it }, label = { Text("Pickup *") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(dest, { dest = it }, label = { Text("Destination *") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(customer, { customer = it }, label = { Text("Customer Name *") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(contact, { contact = it }, label = { Text("Mobile") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(goods, { goods = it }, label = { Text("Goods Type") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(freight, { freight = it }, label = { Text("Freight (₹) *") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(advance, { advance = it }, label = { Text("Advance (₹)") }, singleLine = true, modifier = Modifier.weight(1f))
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PaymentMethod.entries.forEach { pm ->
+                    FilterChip(selected = advMethod == pm, onClick = { advMethod = pm }, label = { Text(pm.labelEn) })
+                }
+            }
+            OutlinedTextField(startOdo, { startOdo = it }, label = { Text("Starting Odometer (km)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { receiptPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (receiptUri.isBlank()) tr(lang, "Attach Receipt / LR Photo", "रसीद / बिल्टी फोटो जोड़ें") else "Receipt Attached ✓")
+            }
+            if (duplicateWarning) {
+                Text(
+                    tr(lang, "Similar trip already exists today! Tap Save again to confirm.", "आज ऐसी ही ट्रिप पहले से मौजूद है! पुष्टि के लिए फिर से सहेजें दबाएं।"),
+                    color = RaftoAmber,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            Button(
+                onClick = {
+                    val candidate = TripEntity(
+                        organizationId = orgId,
+                        vehicleId = selectedVehId,
+                        tripCode = "TRP-${System.currentTimeMillis().toString().takeLast(5)}",
+                        tripDate = LocalDate.now().toString(),
+                        pickupLocation = pickup.trim(),
+                        destination = dest.trim(),
+                        customerName = customer.trim(),
+                        customerContact = contact.trim(),
+                        goodsType = goods.trim(),
+                        goodsWeightKg = weight.toDoubleOrNull() ?: 0.0,
+                        freightAmount = freight.toDoubleOrNull() ?: 0.0,
+                        advancePayment = advance.toDoubleOrNull() ?: 0.0,
+                        startOdometer = startOdo.toLongOrNull() ?: 0L,
+                        deliveryReceiptUri = receiptUri,
+                        notes = notes.trim()
+                    )
+                    if (pickup.isNotBlank() && dest.isNotBlank() && customer.isNotBlank()) {
+                        scope.launch {
+                            if (!duplicateWarning && onCheckDuplicate(candidate)) {
+                                duplicateWarning = true
+                            } else {
+                                onSave(candidate, advMethod)
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text(tr(lang, "Save Trip", "ट्रिप सहेजें"), fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }

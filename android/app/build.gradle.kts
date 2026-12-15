@@ -23,6 +23,7 @@ android {
         // Configurable external endpoints (never embed AI provider keys here!)
         buildConfigField("String", "SUPABASE_URL", "\"${System.getenv("RAFTO_SUPABASE_URL") ?: ""}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${System.getenv("RAFTO_SUPABASE_ANON_KEY") ?: ""}\"")
+        buildConfigField("String", "MONGODB_API_URL", "\"${System.getenv("RAFTO_MONGODB_API_URL") ?: ""}\"")
         buildConfigField("String", "MAP_TILE_URL", "\"https://tile.openstreetmap.org/\"")
         buildConfigField("String", "OSRM_BASE_URL", "\"https://router.project-osrm.org/\"")
         buildConfigField("Boolean", "GPS_MODULE_ENABLED", "true")

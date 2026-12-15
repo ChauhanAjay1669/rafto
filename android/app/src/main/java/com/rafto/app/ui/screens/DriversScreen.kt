@@ -5,8 +5,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -21,7 +22,7 @@ import com.rafto.app.ui.common.formatInr
 import com.rafto.app.ui.common.tr
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DriversScreen(
     lang: AppLanguage,
@@ -30,13 +31,18 @@ fun DriversScreen(
     vehicles: List<VehicleEntity>,
     attendance: List<AttendanceEntity>,
     salaryLedger: List<SalaryLedgerEntity>,
+    driverPermissions: DriverPermissions,
     orgId: String,
     onSaveDriver: (DriverEntity) -> Unit,
     onSaveAttendance: (AttendanceEntity) -> Unit,
     onSaveSalary: (SalaryLedgerEntity) -> Unit,
+    onUpdatePermissions: (DriverPermissions) -> Unit,
     onBack: () -> Unit
 ) {
     var showAddDriver by remember { mutableStateOf(false) }
+    var salaryTarget by remember { mutableStateOf<DriverEntity?>(null) }
+    var showPermissionsSheet by remember { mutableStateOf(false) }
+
     var name by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
     var licence by remember { mutableStateOf("") }
@@ -47,7 +53,16 @@ fun DriversScreen(
         topBar = {
             TopAppBar(
                 title = { Text(tr(lang, "Drivers & Attendance", "ड्राइवर और उपस्थिति")) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } }
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                },
+                actions = {
+                    if (role == UserRole.OWNER) {
+                        IconButton(onClick = { showPermissionsSheet = true }) {
+                            Icon(Icons.Default.AdminPanelSettings, contentDescription = "Driver Permissions")
+                        }
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -84,20 +99,11 @@ fun DriversScreen(
                                         status = AttendanceStatus.PRESENT
                                     )
                                 )
-                            }) { Text(tr(lang, "Mark Present", "उपस्थिति दर्ज करें")) }
+                            }) { Text(tr(lang, "Mark Present", "उपस्थिति दर्ज")) }
                             if (role == UserRole.OWNER) {
-                                OutlinedButton(onClick = {
-                                    onSaveSalary(
-                                        SalaryLedgerEntity(
-                                            organizationId = orgId,
-                                            driverId = d.id,
-                                            entryDate = LocalDate.now().toString(),
-                                            entryType = SalaryEntryType.ADVANCE,
-                                            amount = 500.0,
-                                            notes = "Daily Advance"
-                                        )
-                                    )
-                                }) { Text("+₹500 Advance") }
+                                OutlinedButton(onClick = { salaryTarget = d }) {
+                                    Text(tr(lang, "Salary / Advance", "वेतन / एडवांस"))
+                                }
                             }
                         }
                     }
@@ -157,5 +163,85 @@ fun DriversScreen(
             },
             dismissButton = { TextButton(onClick = { showAddDriver = false }) { Text(tr(lang, "Cancel", "रद्द")) } }
         )
+    }
+
+    salaryTarget?.let { driver ->
+        var amt by remember { mutableStateOf("") }
+        var entryType by remember { mutableStateOf(SalaryEntryType.ADVANCE) }
+        var method by remember { mutableStateOf(PaymentMethod.CASH) }
+        var notes by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { salaryTarget = null },
+            title = { Text("${driver.name} — ${tr(lang, "Salary / Advance", "वेतन / एडवांस")}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SalaryEntryType.entries.forEach { t ->
+                            FilterChip(selected = entryType == t, onClick = { entryType = t }, label = { Text(t.name) })
+                        }
+                    }
+                    OutlinedTextField(amt, { amt = it }, label = { Text("Amount (₹) *") }, singleLine = true)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.BANK_TRANSFER).forEach { pm ->
+                            FilterChip(selected = method == pm, onClick = { method = pm }, label = { Text(pm.labelEn) })
+                        }
+                    }
+                    OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val value = amt.toDoubleOrNull() ?: 0.0
+                    if (value > 0) {
+                        onSaveSalary(
+                            SalaryLedgerEntity(
+                                organizationId = orgId,
+                                driverId = driver.id,
+                                entryDate = LocalDate.now().toString(),
+                                entryType = entryType,
+                                amount = value,
+                                paymentMethod = method,
+                                notes = notes.trim()
+                            )
+                        )
+                        salaryTarget = null
+                    }
+                }) { Text(tr(lang, "Save", "सहेजें")) }
+            },
+            dismissButton = { TextButton(onClick = { salaryTarget = null }) { Text(tr(lang, "Cancel", "रद्द")) } }
+        )
+    }
+
+    if (showPermissionsSheet) {
+        ModalBottomSheet(onDismissRequest = { showPermissionsSheet = false }) {
+            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr(lang, "Driver Access Permissions", "ड्राइवर अनुमतियाँ"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                PermSwitchRow(tr(lang, "View All Trips", "सभी ट्रिप्स देखें"), driverPermissions.canViewAllTrips) {
+                    onUpdatePermissions(driverPermissions.copy(canViewAllTrips = it))
+                }
+                PermSwitchRow(tr(lang, "View All Customers", "सभी ग्राहक देखें"), driverPermissions.canViewAllCustomers) {
+                    onUpdatePermissions(driverPermissions.copy(canViewAllCustomers = it))
+                }
+                PermSwitchRow(tr(lang, "Share Customer Statements", "ग्राहक स्टेटमेंट भेजें"), driverPermissions.canShareStatements) {
+                    onUpdatePermissions(driverPermissions.copy(canShareStatements = it))
+                }
+                PermSwitchRow(tr(lang, "View Loan & EMI Details", "लोन / EMI देखें"), driverPermissions.canViewLoans) {
+                    onUpdatePermissions(driverPermissions.copy(canViewLoans = it))
+                }
+                PermSwitchRow(tr(lang, "Share Live GPS on Trips", "ट्रिप पर लाइव GPS साझा करें"), driverPermissions.canShareGps) {
+                    onUpdatePermissions(driverPermissions.copy(canShareGps = it))
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, modifier = Modifier.padding(top = 12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
