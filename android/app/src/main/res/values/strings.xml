@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rafto</string>
+    <string name="tagline">One App. Complete Vehicle Management. Complete Transport Business.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_trips">Trips</string>
+    <string name="nav_expenses">Expenses</string>
+    <string name="nav_ai">AI Assistant</string>
+    <string name="nav_profile">Profile</string>
+    <string name="demo_mode_banner">DEMO MODE ACTIVE — Sample data only (not real business records)</string>
+    <string name="role_owner">Owner</string>
+    <string name="role_driver">Driver</string>
+    <string name="cash_balance">Cash Balance</string>
+    <string name="bank_upi_balance">Bank / UPI Balance</string>
+    <string name="today_income">Today\'s Income</string>
+    <string name="today_expense">Today\'s Expenses</string>
+    <string name="new_trip">New Trip</string>
+    <string name="add_fuel">Add Fuel</string>
+    <string name="add_expense">Add Expense</string>
+    <string name="daily_closing">Daily Closing</string>
+    <string name="reports">Reports</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">रफ़्तो (Rafto)</string>
+    <string name="tagline">एक ऐप। पूरा वाहन प्रबंधन। पूरा ट्रांसपोर्ट बिज़नेस।</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_trips">ट्रिप्स</string>
+    <string name="nav_expenses">खर्च</string>
+    <string name="nav_ai">AI सहायक</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+    <string name="demo_mode_banner">डेमो मोड चालू है — केवल सैंपल डेटा (असली रिकॉर्ड नहीं)</string>
+    <string name="role_owner">मालिक (Owner)</string>
+    <string name="role_driver">ड्राइवर (Driver)</string>
+    <string name="cash_balance">नकद बैलेंस</string>
+    <string name="bank_upi_balance">बैंक / UPI बैलेंस</string>
+    <string name="today_income">आज की आय</string>
+    <string name="today_expense">आज का खर्च</string>
+    <string name="new_trip">नई ट्रिप</string>
+    <string name="add_fuel">डीज़ल जोड़ें</string>
+    <string name="add_expense">खर्च जोड़ें</string>
+    <string name="daily_closing">दैनिक क्लोज़िंग</string>
+    <string name="reports">रिपोर्ट्स</string>
+    <string name="save">सहेजें</string>
+    <string name="cancel">रद्द करें</string>
+</resources>

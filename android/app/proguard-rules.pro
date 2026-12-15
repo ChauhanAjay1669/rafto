@@ -1,0 +1,3 @@
+-keep class com.rafto.app.data.remote.** { *; }
+-keep class kotlinx.serialization.** { *; }
+-dontwarn org.osmdroid.**
