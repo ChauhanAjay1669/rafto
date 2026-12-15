@@ -30,6 +30,7 @@ import com.rafto.app.domain.model.AppLanguage
 import com.rafto.app.domain.model.TripStatus
 import com.rafto.app.domain.model.UserRole
 import com.rafto.app.gps.TripLocationService
+import com.rafto.app.ui.common.LivePulseDot
 import com.rafto.app.ui.common.formatInr
 import com.rafto.app.ui.common.tr
 import com.rafto.app.ui.theme.RaftoBlue
@@ -129,7 +130,8 @@ fun GpsMapScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = if (isTrackingActive) RaftoGreen else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            if (isTrackingActive) LivePulseDot(RaftoGreen)
+                            else Icon(Icons.Default.MyLocation, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                             Text(
                                 if (isTrackingActive) tr(lang, "Driver GPS Live", "ड्राइवर GPS चालू")
                                 else tr(lang, "GPS Off", "GPS बंद"),

@@ -2,8 +2,6 @@ package com.rafto.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +11,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rafto.app.domain.model.AppLanguage
 import com.rafto.app.domain.model.UserRole
+import com.rafto.app.ui.common.RaftoAnimatedBrand
 import com.rafto.app.ui.common.tr
 
 @Composable
@@ -49,14 +48,8 @@ fun AuthScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            Icon(
-                Icons.Default.LocalShipping,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(64.dp)
-            )
+            RaftoAnimatedBrand()
             Spacer(Modifier.height(8.dp))
-            Text("RAFTO", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
             Text(
                 tr(language, "One App. Complete Vehicle & Transport Management.", "एक ऐप। पूरा वाहन और ट्रांसपोर्ट प्रबंधन।"),
                 style = MaterialTheme.typography.bodyMedium,
