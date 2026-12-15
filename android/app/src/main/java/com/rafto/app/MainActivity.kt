@@ -170,6 +170,12 @@ fun RaftoAppRoot(vm: RaftoViewModel = hiltViewModel()) {
                             onRecordPayment = vm::recordTripPayment,
                             onStartGpsForTrip = { tripId ->
                                 vm.setGpsTrackingState(true, tripId)
+                                val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context, android.Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (hasFine) {
+                                    TripLocationService.start(context, tripId, vehicles.firstOrNull()?.id ?: "default-veh")
+                                }
                             },
                             onStopGps = {
                                 TripLocationService.stop(context)
